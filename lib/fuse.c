@@ -3099,6 +3099,18 @@ static void fuse_lib_rename(fuse_req_t req, fuse_ino_t olddir,
 	struct node *wnode2;
 	int err;
 
+	/*
+	 * The kernel sends a rename of an entry to itself when it holds two
+	 * dentries for that entry, for example after the file changed its
+	 * type underneath the mount. As in vfs_rename() for one inode, there
+	 * is nothing to do. get_path2() would lock the entry and then wait
+	 * forever for that lock.
+	 */
+	if (olddir == newdir && strcmp(oldname, newname) == 0) {
+		reply_err(req, 0);
+		return;
+	}
+
 	err = get_path2(f, olddir, oldname, newdir, newname,
 			&oldpath, &newpath, &wnode1, &wnode2);
 	if (!err) {
